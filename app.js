@@ -17,18 +17,43 @@ const io = new Server(server);
 io.on("connection", (socket) => {
   console.log("Client connected:", socket.id);
   //addBook creat
+
   socket.on("addBook", async (data) => {
     console.log(data);
-    if (data) {
-      const { bookName, bookPrice } = data;
-      const newBook = await Book.create({
-        bookName: bookName,
-        bookPrice: bookPrice,
-      });
+    try {
+      if (data) {
+        const { bookName, bookPrice } = data;
+        const newBook = await Book.create({
+          bookName: bookName,
+          bookPrice: bookPrice,
+        });
+        socket.emit("response", {
+          status: 200,
+          message: "Book created Successfully!!",
+          data: newBook,
+        });
+      }
+    } catch (error) {
       socket.emit("response", {
-        status: 200,
-        message: "Book created Successfully!!",
-        data: newBook,
+        status: 500,
+        error: "Something went wrong!!",
+      });
+    }
+  });
+
+  //getBook
+  socket.on("getBook", async (data) => {
+    try {
+      const fetchedBook = await Book.find();
+      socket.emit("response", {
+        message: "Book Fetched successfully!!",
+        data: fetchedBook,
+      });
+      console.log("All book", fetchedBook);
+    } catch (error) {
+      socket.emit("response", {
+        status: 500,
+        error: "Something went wrong!!",
       });
     }
   });
