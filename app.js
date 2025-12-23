@@ -44,12 +44,62 @@ io.on("connection", (socket) => {
   //getBook
   socket.on("getBook", async (data) => {
     try {
-      const fetchedBook = await Book.find();
+      if (data) {
+        const fetchedBook = await Book.find();
+        socket.emit("response", {
+          message: "Book Fetched successfully!!",
+          data: fetchedBook,
+        });
+        console.log("All book", fetchedBook);
+      }
+    } catch (error) {
       socket.emit("response", {
-        message: "Book Fetched successfully!!",
-        data: fetchedBook,
+        status: 500,
+        error: "Something went wrong!!",
       });
-      console.log("All book", fetchedBook);
+    }
+  });
+
+  //Update Book
+  socket.on("updateBook", async (data) => {
+    try {
+      if (data) {
+        const { bookName, bookPrice, bookId } = data;
+        const updatedBook = await Book.findByIdAndUpdate(
+          bookId,
+          {
+            bookPrice,
+            bookName,
+          },
+          {
+            new: true, //this help to provide new updated data asap
+          }
+        );
+        socket.emit("response", {
+          message: "Book Updated successfully!!",
+          data: updatedBook,
+        });
+        console.log("Updated Book", updatedBook);
+      }
+    } catch (error) {
+      socket.emit("response", {
+        status: 500,
+        error: "Something went wrong!!",
+      });
+    }
+  });
+
+  //Delete Book
+  socket.on("deleteBook", async (data) => {
+    try {
+      if (data) {
+        const { bookId } = data;
+        const deletedbook = await Book.findByIdAndDelete(bookId);
+        socket.emit("response", {
+          message: "Book Deleted Succesfully!!",
+          data: deletedbook,
+        });
+      }
     } catch (error) {
       socket.emit("response", {
         status: 500,
