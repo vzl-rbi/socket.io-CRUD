@@ -1,5 +1,110 @@
 import express from "express";
 import dotenv from "dotenv";
+import { Server } from "socket.io";
+import { connectToDb } from "./database/index.js";
+import { Book } from "./model/bookModel.js";
+import { Chat } from "./model/chatModel.js";
+import { getBotReply } from "./bot/botReply.js";
+
+dotenv.config();
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+// Connect DB
+await connectToDb();
+
+const server = app.listen(PORT, () => {
+  console.log(`🚀 Server started at http://localhost:${PORT}`);
+});
+
+const io = new Server(server, {
+  cors: { origin: "*" },
+});
+/*
+// 🤖 Bot logic or response
+const getBotReply = (message) => {
+  const msg = message.toLowerCase();
+
+  if (msg.includes("hello")) return "👋 Hello! How can I help you?";
+  if (msg.includes("book")) return "📚 You can add, update or delete books!";
+  if (msg.includes("price")) return "💰 Book prices are shown in real-time!";
+  if (msg.includes("bye")) return "👋 Goodbye! See you soon.";
+
+  return "🤖 I am a bot. Please ask about books!";
+};
+*/
+
+// 🔁 Broadcast full book list
+const broadcastBooks = async () => {
+  const books = await Book.find();
+  io.emit("booksUpdated", books);
+};
+
+io.on("connection", (socket) => {
+  console.log("🟢 Client connected:", socket.id);
+
+  // 📖 Books
+  socket.on("getBook", async () => {
+    const books = await Book.find();
+    socket.emit("booksUpdated", books);
+  });
+
+  socket.on("addBook", async ({ bookName, bookPrice }) => {
+    await Book.create({ bookName, bookPrice });
+    await broadcastBooks();
+  });
+
+  socket.on("updateBook", async ({ bookId, bookName, bookPrice }) => {
+    await Book.findByIdAndUpdate(bookId, { bookName, bookPrice });
+    await broadcastBooks();
+  });
+
+  socket.on("deleteBook", async ({ bookId }) => {
+    await Book.findByIdAndDelete(bookId);
+    await broadcastBooks();
+  });
+
+  // 💬 Load chat history
+  socket.on("loadMessages", async () => {
+    const messages = await Chat.find().sort({ createdAt: 1 });
+    socket.emit("chatHistory", messages);
+  });
+
+  // 💬 Chat message (SINGLE SOURCE OF TRUTH)
+  socket.on("sendMessage", async (message) => {
+    if (!message) return;
+
+    // Save user message
+    const userMessage = await Chat.create({
+      message,
+      sender: socket.id,
+    });
+
+    io.emit("receiveMessage", userMessage);
+
+    // 🤖 Bot reply
+    setTimeout(async () => {
+      const botReply = getBotReply(message);
+
+      const botMessage = await Chat.create({
+        message: botReply,
+        sender: "BOT",
+      });
+
+      io.emit("receiveMessage", botMessage);
+    }, 1000);
+  });
+
+  socket.on("disconnect", () => {
+    console.log("🔴 Client disconnected:", socket.id);
+  });
+});
+
+// first version of code which i learned socket.io
+/*
+import express from "express";
+import dotenv from "dotenv";
 dotenv.config();
 const app = express();
 import { Server } from "socket.io";
@@ -108,7 +213,7 @@ io.on("connection", (socket) => {
     }
   });
 });
-
+*/
 /*
 const io = new Server(server);
 io.on("connection", (socket) => {
